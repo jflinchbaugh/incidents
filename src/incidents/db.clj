@@ -328,8 +328,6 @@
 
 (def feed-batch-size 1000)
 
-(def gc-batch-interval 10)
-
 (defn get-feed-ids-since [db last-time]
   (->>
    (d/q
@@ -453,8 +451,6 @@
                            active-facts
                            feeds)
                 next-batch-num (inc batch-num)]
-            #_(when (zero? (mod next-batch-num gc-batch-interval))
-              (gc! node))
             {:active-facts (:active-facts batch-res)
              :txs (into txs (:txs batch-res))
              :batch-num next-batch-num}))
@@ -482,7 +478,6 @@
                   (d/transact node))]
           (recur (conj txs tx)))
         (do
-          #_(gc! node)
           txs)))))
 
 (defn delete-all-facts! [node]
@@ -531,10 +526,7 @@
          {:level :info
           :data {:importing (count batch)
                  :date (:date (first batch))}})
-        (d/transact node tx-data)
-        #_(when (zero? (mod (inc idx) gc-batch-interval))
-          (gc! node)))
-      #_(gc! node))))
+        (d/transact node tx-data)))))
 
 (defn delete-all-feeds! [node]
   (d/transact
