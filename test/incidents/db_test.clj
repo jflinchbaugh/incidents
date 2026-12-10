@@ -250,3 +250,42 @@
         (.close conn))
       (t/is (nil? (vacuum! sqlite-cfg)))
       (delete-sqlite-files! sqlite-file))))
+
+(t/deftest test-sqlite-vacuum-reclaims-space
+  (with-tmp-dir tmp-dir
+    (let [sqlite-file (io/file tmp-dir "vacuum.sqlite")
+          sqlite-cfg (-> db-config
+                         (assoc :store {:backend :jdbc
+                                        :dbtype "sqlite"
+                                        :dbname (str sqlite-file)
+                                        :id (java.util.UUID/randomUUID)})
+                         (assoc-in [:index-config :branching-factor] 8))
+          payload (apply str (repeat 10000 "x"))
+          freelist-count
+          (fn []
+            (with-open [conn (java.sql.DriverManager/getConnection
+                              (sqlite-jdbc-url sqlite-file))
+                        stmt (.createStatement conn)
+                        rs (.executeQuery stmt "PRAGMA freelist_count;")]
+              (.next rs)
+              (.getLong rs 1)))]
+      (with-db [node sqlite-cfg]
+        (doseq [i (range 20)]
+          (put-feed!
+           node
+           (tc/>> (tc/epoch) (tc/new-duration i :minutes))
+           (str payload "-" i)))
+        (delete-all-feeds! node)
+        (with-redefs [db-config (assoc-in db-config
+                                          [:online-gc :grace-period-ms]
+                                          0)]
+          (gc! node)))
+      (let [size-before (.length sqlite-file)
+            freelist-before (freelist-count)]
+        (t/is (pos? freelist-before))
+        (vacuum! sqlite-cfg)
+        (let [size-after (.length sqlite-file)
+              freelist-after (freelist-count)]
+          (t/is (= 0 freelist-after))
+          (t/is (< size-after size-before))))
+      (delete-sqlite-files! sqlite-file))))

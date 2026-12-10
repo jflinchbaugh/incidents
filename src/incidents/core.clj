@@ -12,6 +12,13 @@
 
 (def feed-url "https://webcad.lcwc911.us/Pages/Public/LiveIncidentsFeed.aspx")
 
+(def gc-interval (tc/of-hours 24))
+
+(defn gc-and-vacuum! []
+  (db/with-db [node]
+    (db/gc! node))
+  (db/vacuum!))
+
 (def connected-actions
   {"load"
    (fn [node _]
@@ -27,11 +34,6 @@
    "purge-feeds"
    (fn [node _]
      (db/delete-all-feeds! node))
-
-   "gc"
-   (fn [node _]
-     (db/gc! node)
-     (db/vacuum!))
 
    "export"
    (fn [node [file]]
@@ -79,7 +81,14 @@
                          (tc/of-seconds (parse-long clerk-seconds)))
                         (fn [time]
                           (report/build-clerk! output-dir))
-                        {:error-handler error-handler})]
+                        {:error-handler error-handler})
+        gc-schedule (chime/chime-at
+                     (chime/periodic-seq
+                      (tc/>> (tc/now) gc-interval)
+                      gc-interval)
+                     (fn [time]
+                       (gc-and-vacuum!))
+                     {:error-handler error-handler})]
     (wait-forever)))
 
 (def connected-report-actions
@@ -105,7 +114,11 @@
    (fn [args]
      (if (str/blank? (first args))
        (tel/log! :info "server <ingest-seconds> <clerk-seconds> <output-dir>")
-       (server args)))})
+       (server args)))
+
+   "gc"
+   (fn [_]
+     (gc-and-vacuum!))})
 
 (defn -main [& args]
   (let [[action & args] args

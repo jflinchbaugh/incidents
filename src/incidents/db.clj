@@ -132,12 +132,19 @@
      (when-let [dbname (get-in config [:store :dbname])]
        (when (.exists (io/file dbname))
          (try
-           (let [conn (java.sql.DriverManager/getConnection
-                       (sqlite-jdbc-url dbname))]
-             (with-open [stmt (.createStatement conn)]
-               (.execute stmt "PRAGMA incremental_vacuum;"))
-             (.close conn))
-           (catch Throwable _ nil)))))))
+           (with-open [conn (java.sql.DriverManager/getConnection
+                             (sqlite-jdbc-url dbname))
+                       stmt (.createStatement conn)]
+             (.execute stmt "VACUUM;")
+             (.execute stmt "PRAGMA wal_checkpoint(TRUNCATE);")
+             nil)
+           (catch Throwable t
+             (tel/log!
+              {:level :error
+               :data {:msg "Failed to vacuum SQLite database"
+                      :dbname dbname}
+               :error t})
+             nil)))))))
 
 (defn start-db!
   ([]
