@@ -12,7 +12,7 @@
 
 (def feed-url "https://webcad.lcwc911.us/Pages/Public/LiveIncidentsFeed.aspx")
 
-(def gc-interval (tc/of-hours 24))
+(def gc-interval (tc/of-minutes 5))
 
 (defn gc-and-vacuum! []
   (tel/log! :info "Running GC and vacuum.")
