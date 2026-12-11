@@ -263,7 +263,7 @@
                                         :dbname (str sqlite-file)
                                         :id (java.util.UUID/randomUUID)})
                          (assoc-in [:index-config :branching-factor] 8))
-          payload (apply str (repeat 10000 "x"))
+          payload (apply str (repeat 20000 "x"))
           freelist-count
           (fn []
             (with-open [conn (java.sql.DriverManager/getConnection
@@ -273,7 +273,7 @@
               (.next rs)
               (.getLong rs 1)))]
       (with-db [node sqlite-cfg]
-        (doseq [i (range 20)]
+        (doseq [i (range 100)]
           (put-feed!
            node
            (tc/>> (tc/epoch) (tc/new-duration i :minutes))
