@@ -11,10 +11,6 @@
 - **Disabled the commit graph (`:commit-graph? false`)**: Stops writing an
   immutable commit record on every transaction; steady-state commits only
   update the branch head, eliminating per-commit `.ksv` garbage.
-- **Enabled online GC with grace period**
-  (`:online-gc {:enabled? true :grace-period-ms 60000}`): Recycles freed
-  persistent-sorted-set index nodes after a 60,000 ms (1 minute) grace
-  period, matching `gc!`'s `:min-age-ms` floor for safe `:shared` access.
 - **Removed string length limits (`:max-string-length 0`)**: Disables
   Datahike's default string cap so full XML payloads (`:incidents.feed/doc`)
   can be stored directly.
@@ -74,8 +70,7 @@
 - [x] **No Exclusive writer ownership (keep shared + safe GC grace period)**:
   Retains Datahike's default `:writer-ownership :shared` (head-fenced commits)
   so external CLI commands can run safely against the store alongside
-  `server`, while setting a 60,000 ms (1 minute) GC grace period for both
-  `:online-gc` and `gc!` (`:min-age-ms`).
+  `server`, while using `gc!` (`:min-age-ms`) for storage cleanup.
 - [x] **Fuse index roots (`:fuse-index-roots? true`)**: Inlines the `eavt`,
   `aevt`, and `avet` root nodes directly into the `db` record so commits do
   not write separate root blobs on every transaction, reducing `.ksv` file

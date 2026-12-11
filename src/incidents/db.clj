@@ -81,8 +81,6 @@
    :keep-history? false
    :commit-graph? false
    :fuse-index-roots? true
-   :online-gc {:enabled? false
-               :grace-period-ms 0}
    :max-string-length 0
    :initial-tx schema})
 
@@ -208,12 +206,13 @@
              ~(when (empty? args) `(reset! db-conn nil))
              (release-db! ~sym cfg#)))))))
 
-(defn gc! [node]
-  (when (not= :memory (get-in (d/db node) [:config :store :backend]))
-    @(d/gc-storage
-      node
-      (java.util.Date.)
-      {:min-age-ms (get-in db-config [:online-gc :grace-period-ms])})))
+(defn gc!
+  ([node]
+   (when (not= :memory (get-in (d/db node) [:config :store :backend]))
+     @(d/gc-storage node (java.util.Date.))))
+  ([node opts]
+   (when (not= :memory (get-in (d/db node) [:config :store :backend]))
+     @(d/gc-storage node (java.util.Date.) opts))))
 
 (defn keys->db [namespace mem-record]
   (update-keys

@@ -183,10 +183,7 @@
              (tc/>> (tc/epoch) (tc/new-duration i :minutes))
              (str "feed-" i)))
           (delete-all-feeds! node)
-          (with-redefs [db-config (assoc-in db-config
-                                            [:online-gc :grace-period-ms]
-                                            0)]
-            (gc! node))
+          (gc! node {:min-age-ms 0})
           (t/is (<= (ksv-count) (+ base-files 2)))))
       (with-db [node file-cfg]
         (t/is (empty? (get-feeds-since node 0)))
@@ -287,10 +284,7 @@
            node
            (tc/>> (tc/epoch) (tc/new-duration (+ 30 i) :minutes))
            (str "kept-" i)))
-        (with-redefs [db-config (assoc-in db-config
-                                          [:online-gc :grace-period-ms]
-                                          0)]
-          (gc! node)))
+        (gc! node {:min-age-ms 0}))
       (let [size-before (.length sqlite-file)
             freelist-before (freelist-count)]
         (t/is (pos? freelist-before))
