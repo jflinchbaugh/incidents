@@ -6,6 +6,7 @@
             [tick.core :as tc]
             [chime.core :as chime]
             [clojure.java.io :as io]
+            [taoensso.telemere :as tel]
             [test-with-files.tools :refer [with-tmp-dir]]))
 
 (t/deftest test-server
@@ -58,7 +59,17 @@
                                        (t/is (= 4 (clerk-fn (tc/now))))
                                        (t/is (nil? @db/db-conn)
                                              "db closed after 2nd clerk-fn"))
-                                     (gc-fn (tc/now))
+                                     (let [{:keys [signals]}
+                                           (tel/with-signals
+                                             (gc-fn (tc/now)))]
+                                       (t/is
+                                        (some
+                                         (fn [sig]
+                                           (and
+                                            (= :info (:level sig))
+                                            (= "Running GC and vacuum."
+                                               (force (:msg_ sig)))))
+                                         signals)))
                                      (t/is (nil? @db/db-conn)
                                            "db closed after gc-fn")
                                      (t/is (= 1 @gc-called))

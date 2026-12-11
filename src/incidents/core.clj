@@ -15,6 +15,7 @@
 (def gc-interval (tc/of-hours 24))
 
 (defn gc-and-vacuum! []
+  (tel/log! :info "Running GC and vacuum.")
   (db/with-db [node]
     (db/gc! node))
   (db/vacuum!))
