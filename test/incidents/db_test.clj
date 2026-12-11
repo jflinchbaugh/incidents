@@ -187,7 +187,13 @@
                                             [:online-gc :grace-period-ms]
                                             0)]
             (gc! node))
-          (t/is (<= (ksv-count) (+ base-files 2))))))))
+          (t/is (<= (ksv-count) (+ base-files 2)))))
+      (with-db [node file-cfg]
+        (t/is (empty? (get-feeds-since node 0)))
+        (put-feed! node
+                   (tc/>> (tc/epoch) (tc/new-duration 99 :minutes))
+                   "feed-after-gc")
+        (t/is (= 1 (count (get-feeds-since node 0))))))))
 
 (t/deftest test-datahike-logging
   (with-db [node (mem-db-config)]
@@ -276,6 +282,11 @@
            (tc/>> (tc/epoch) (tc/new-duration i :minutes))
            (str payload "-" i)))
         (delete-all-feeds! node)
+        (doseq [i (range 10)]
+          (put-feed!
+           node
+           (tc/>> (tc/epoch) (tc/new-duration (+ 30 i) :minutes))
+           (str "kept-" i)))
         (with-redefs [db-config (assoc-in db-config
                                           [:online-gc :grace-period-ms]
                                           0)]
@@ -288,4 +299,8 @@
               freelist-after (freelist-count)]
           (t/is (= 0 freelist-after))
           (t/is (< size-after size-before))))
+      (with-db [node sqlite-cfg]
+        (t/is (= 10 (count (get-feeds-since node 0))))
+        (put-feed! node (tc/>> (tc/epoch) (tc/new-duration 99 :minutes)) "feed-99")
+        (t/is (= 11 (count (get-feeds-since node 0)))))
       (delete-sqlite-files! sqlite-file))))

@@ -81,7 +81,7 @@
    :keep-history? false
    :commit-graph? false
    :fuse-index-roots? true
-   :online-gc {:enabled? true
+   :online-gc {:enabled? false
                :grace-period-ms 0}
    :max-string-length 0
    :initial-tx schema})
