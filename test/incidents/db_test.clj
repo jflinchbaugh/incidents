@@ -298,3 +298,19 @@
         (put-feed! node (tc/>> (tc/epoch) (tc/new-duration 99 :minutes)) "feed-99")
         (t/is (= 11 (count (get-feeds-since node 0)))))
       (delete-sqlite-files! sqlite-file))))
+
+(t/deftest test-feed-unchanged-logs-date-string
+  (let [t (tc/instant "2026-11-16T12:00:00Z")]
+    (t/testing "put-feed! logs :feed-unchanged as a date string"
+      (with-db [node (mem-db-config)]
+        (put-feed! node t "same-doc")
+        (let [sig (log/with-signal (put-feed! node t "same-doc"))]
+          (t/is (string? (get-in sig [:data :feed-unchanged])))
+          (t/is (= (str t) (get-in sig [:data :feed-unchanged]))))))
+    (t/testing "changed-feeds logs :feed-unchanged as a date string"
+      (let [sig (log/with-signal
+                  (doall
+                   (changed-feeds "same-doc"
+                                  [{:date (str t) :doc "same-doc"}])))]
+        (t/is (string? (get-in sig [:data :feed-unchanged])))
+        (t/is (= (str t) (get-in sig [:data :feed-unchanged])))))))

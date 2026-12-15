@@ -297,7 +297,7 @@
    (if (= feed (:doc (get-last-feed node)))
      (tel/log!
       {:level :info
-       :data {:feed-unchanged instant}})
+       :data {:feed-unchanged (str instant)}})
      (->>
       feed
       (make-feed-rec instant)
@@ -510,7 +510,7 @@
          (do
            (tel/log!
             {:level :info
-             :data {:feed-unchanged instant}})
+             :data {:feed-unchanged (str instant)}})
            (changed-feeds last-doc more))
          (cons (parse/tag :feed (make-feed-rec instant doc))
                (changed-feeds doc more)))))))
