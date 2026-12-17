@@ -4,8 +4,8 @@
   jarohen/chime {:mvn/version "0.3.3"}
   org.clojars.gnzh/feedparser-clj {:mvn/version "0.6.1"}
   tick/tick {:mvn/version "1.0.3"}
-  org.replikativ/datahike {:mvn/version "0.8.2027"}
-  org.replikativ/konserve-jdbc {:mvn/version "0.2.104"}
+  org.replikativ/datahike {:mvn/version "0.8.2039"}
+  org.replikativ/konserve-jdbc {:mvn/version "0.2.105"}
   org.xerial/sqlite-jdbc {:mvn/version "3.55.0.0"}
   com.taoensso/telemere {:mvn/version "1.4.0"}
   com.taoensso/telemere-slf4j {:mvn/version "1.4.0"}
