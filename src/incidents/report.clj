@@ -4,6 +4,7 @@
             [hiccup.element :as e]
             [hiccup.page :as p]
             [hiccup.util :as u]
+            [incidents.db :as db]
             [nextjournal.clerk :as clerk]
             [taoensso.telemere :as tel]
             [tick.core :as tc]))
@@ -132,9 +133,10 @@
     (tel/log! :info line)))
 
 (defn build-clerk! [out-path]
-  (->
-   {:paths ["notebooks/incidents.clj"]
-    :out-path (io/file out-path "clerk")}
-   clerk/build!
-   with-out-str
-   log-lines))
+  (db/with-shared-db []
+    (->
+     {:paths ["notebooks/incidents.clj"]
+      :out-path (io/file out-path "clerk")}
+     clerk/build!
+     with-out-str
+     log-lines)))

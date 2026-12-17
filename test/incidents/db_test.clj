@@ -314,3 +314,61 @@
                                   [{:date (str t) :doc "same-doc"}])))]
         (t/is (string? (get-in sig [:data :feed-unchanged])))
         (t/is (= (str t) (get-in sig [:data :feed-unchanged])))))))
+
+(t/deftest test-notebook-datalog-queries
+  (with-db [node (mem-db-config)]
+    (let [old-dt (java.util.Date/from (tc/instant "2024-01-15T10:00:00Z"))
+          new-dt1 (java.util.Date/from (tc/instant "2026-06-01T14:30:00Z"))
+          new-dt2 (java.util.Date/from (tc/instant "2026-06-01T08:15:00Z"))
+          cutoff (java.util.Date/from (tc/instant "2025-12-17T00:00:00Z"))]
+      (d/transact
+       node
+       [{:incidents.fact/uri "u1"
+         :incidents.fact/type :fact
+         :incidents.fact/start-date old-dt
+         :incidents.fact/title "Fire"
+         :incidents.fact/municipality "Lancaster"
+         :incidents.fact/streets ["King St" "Queen St"]}
+        {:incidents.fact/uri "u2"
+         :incidents.fact/type :fact
+         :incidents.fact/start-date new-dt1
+         :incidents.fact/title "Traffic"
+         :incidents.fact/municipality "Manheim"
+         :incidents.fact/streets ["Fruitville Pike"]}
+        {:incidents.fact/uri "u3"
+         :incidents.fact/type :fact
+         :incidents.fact/start-date new-dt2
+         :incidents.fact/title "Fire"
+         :incidents.fact/municipality "Lancaster"
+         :incidents.fact/streets ["Queen St" "King St"]}])
+      (let [db (d/db node)
+            recent (d/q '{:find [(pull ?e [:incidents.fact/start-date
+                                           :incidents.fact/title])]
+                          :in [$ ?cutoff]
+                          :where [[?e :incidents.fact/type :fact]
+                                  [?e :incidents.fact/start-date ?start]
+                                  [(compare ?start ?cutoff) ?cmp]
+                                  [(>= ?cmp 0)]]}
+                        db
+                        cutoff)
+            by-date (d/q '{:find [?date (count ?e)]
+                           :where [[?e :incidents.fact/type :fact]
+                                   [?e :incidents.fact/start-date ?start]
+                                   [(incidents.report/format-date ?start)
+                                    ?date]]}
+                         db)
+            by-inter (d/q '{:find [?municipality ?streets (count ?e)]
+                            :where [[?e :incidents.fact/type :fact]
+                                    [?e :incidents.fact/start-date]
+                                    [?e :incidents.fact/municipality
+                                     ?municipality]
+                                    [?e :incidents.fact/streets ?raw-streets]
+                                    [(clojure.core/sort ?raw-streets)
+                                     ?streets]]}
+                          db)]
+        (t/is (= 2 (count recent)))
+        (t/is (= #{["2024-01-15" 1] ["2026-06-01" 2]}
+                 (set by-date)))
+        (t/is (= #{["Lancaster" ["King St" "Queen St"] 2]
+                   ["Manheim" ["Fruitville Pike"] 1]}
+                 (set by-inter)))))))
