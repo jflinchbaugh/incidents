@@ -11,47 +11,54 @@
    [clojure.string :as str]
    [tick.core :as tc]))
 
+^{:nextjournal.clerk/visibility {:code :hide :result :hide}}
+(defn cutoff-date []
+  (java.util.Date/from
+   (tc/instant (tc/<< (tc/now) (tc/new-duration 365 :days)))))
+
 (clerk/table
  {::clerk/page-size 100}
  {:head ["Date" "Duration" "Title" "Municipality" "Intersection"]
-  :rows (let [cutoff (java.util.Date/from
-                      (tc/instant (tc/<< (tc/now) (tc/new-duration 365 :days))))]
-          (with-db [node]
-            (->> (d/q '{:find [(pull ?e [:incidents.fact/start-date
-                                         :incidents.fact/duration-minutes
-                                         :incidents.fact/title
-                                         :incidents.fact/municipality
-                                         :incidents.fact/streets])]
-                        :in [$ ?cutoff]
-                        :where [[?e :incidents.fact/type :fact]
-                                [?e :incidents.fact/start-date ?start]
-                                [(compare ?start ?cutoff) ?cmp]
-                                [(>= ?cmp 0)]]}
-                      (d/db node)
-                      cutoff)
-                 (map first)
-                 (map keys->mem)
-                 (sort-by :start-date)
-                 reverse
-                 (map (fn [i]
-                        [(format-date-time (:start-date i))
-                         (or (:duration-minutes i) "-")
-                         (:title i)
-                         (:municipality i)
-                         (clerk/html [:a
-                                      {:target "_blank"
-                                       :href (str (map-link (:municipality i)
-                                                            (:streets i)))}
-                                      (str/join " & " (:streets i))])])))))})
+  :rows (with-db [node]
+          (->> (d/q '{:find [(pull ?e [:incidents.fact/start-date
+                                       :incidents.fact/duration-minutes
+                                       :incidents.fact/title
+                                       :incidents.fact/municipality
+                                       :incidents.fact/streets])]
+                      :in [$ ?cutoff]
+                      :where [[?e :incidents.fact/type :fact]
+                              [?e :incidents.fact/start-date ?start]
+                              [(compare ?start ?cutoff) ?cmp]
+                              [(>= ?cmp 0)]]}
+                    (d/db node)
+                    (cutoff-date))
+               (map first)
+               (map keys->mem)
+               (sort-by :start-date)
+               reverse
+               (map (fn [i]
+                      [(format-date-time (:start-date i))
+                       (or (:duration-minutes i) "-")
+                       (:title i)
+                       (:municipality i)
+                       (clerk/html [:a
+                                    {:target "_blank"
+                                     :href (str (map-link (:municipality i)
+                                                          (:streets i)))}
+                                    (str/join " & " (:streets i))])]))))})
 
 (clerk/plotly
  (let [fact-count (with-db [node]
                     (->> (d/q '{:find [?date (count ?e)]
+                                :in [$ ?cutoff]
                                 :where [[?e :incidents.fact/type :fact]
                                         [?e :incidents.fact/start-date ?start]
+                                        [(compare ?start ?cutoff) ?cmp]
+                                        [(>= ?cmp 0)]
                                         [(incidents.report/format-date ?start)
                                          ?date]]}
-                              (d/db node))
+                              (d/db node)
+                              (cutoff-date))
                          (sort-by first)))]
    {:data [{:x (map first fact-count)
             :y (map second fact-count)
@@ -62,12 +69,16 @@
 (clerk/plotly
  (let [fact-count (with-db [node]
                     (->> (d/q '{:find [?hour (count ?e)]
+                                :in [$ ?cutoff]
                                 :where [[?e :incidents.fact/type :fact]
                                         [?e :incidents.fact/start-date ?start]
+                                        [(compare ?start ?cutoff) ?cmp]
+                                        [(>= ?cmp 0)]
                                         [(incidents.report/format-date-part
                                           "HH" ?start)
                                          ?hour]]}
-                              (d/db node))
+                              (d/db node)
+                              (cutoff-date))
                          (sort-by first)))]
    {:data [{:x (map first fact-count)
             :y (map second fact-count)
@@ -78,12 +89,16 @@
 (clerk/plotly
  (let [fact-count (with-db [node]
                     (->> (d/q '{:find [?day (count ?e)]
+                                :in [$ ?cutoff]
                                 :where [[?e :incidents.fact/type :fact]
                                         [?e :incidents.fact/start-date ?start]
+                                        [(compare ?start ?cutoff) ?cmp]
+                                        [(>= ?cmp 0)]
                                         [(incidents.report/format-date-part
                                           "e E" ?start)
                                          ?day]]}
-                              (d/db node))
+                              (d/db node)
+                              (cutoff-date))
                          (sort-by first)))]
    {:data [{:x (map first fact-count)
             :y (map second fact-count)
@@ -94,10 +109,14 @@
 (clerk/plotly
  (let [title-count (with-db [node]
                      (->> (d/q '{:find [?title (count ?e)]
+                                 :in [$ ?cutoff]
                                  :where [[?e :incidents.fact/type :fact]
-                                         [?e :incidents.fact/start-date]
+                                         [?e :incidents.fact/start-date ?start]
+                                         [(compare ?start ?cutoff) ?cmp]
+                                         [(>= ?cmp 0)]
                                          [?e :incidents.fact/title ?title]]}
-                               (d/db node))
+                               (d/db node)
+                               (cutoff-date))
                           (sort-by (juxt last first))
                           reverse))
        num-to-show 12
@@ -116,21 +135,29 @@
  {:head ["Title" "Incidents"]
   :rows (with-db [node]
           (->> (d/q '{:find [?title (count ?e)]
+                      :in [$ ?cutoff]
                       :where [[?e :incidents.fact/type :fact]
-                              [?e :incidents.fact/start-date]
+                              [?e :incidents.fact/start-date ?start]
+                              [(compare ?start ?cutoff) ?cmp]
+                              [(>= ?cmp 0)]
                               [?e :incidents.fact/title ?title]]}
-                    (d/db node))
+                    (d/db node)
+                    (cutoff-date))
                (sort-by (juxt last first))
                reverse))})
 
 (clerk/plotly
  (let [muni-count (with-db [node]
                     (->> (d/q '{:find [?municipality (count ?e)]
+                                :in [$ ?cutoff]
                                 :where [[?e :incidents.fact/type :fact]
-                                        [?e :incidents.fact/start-date]
+                                        [?e :incidents.fact/start-date ?start]
+                                        [(compare ?start ?cutoff) ?cmp]
+                                        [(>= ?cmp 0)]
                                         [?e :incidents.fact/municipality
                                          ?municipality]]}
-                              (d/db node))
+                              (d/db node)
+                              (cutoff-date))
                          (sort-by last)
                          reverse))
        show 12
@@ -148,10 +175,14 @@
  {:head ["Municipality" "Count"]
   :rows (with-db [node]
           (->> (d/q '{:find [?municipality (count ?e)]
+                      :in [$ ?cutoff]
                       :where [[?e :incidents.fact/type :fact]
-                              [?e :incidents.fact/start-date]
+                              [?e :incidents.fact/start-date ?start]
+                              [(compare ?start ?cutoff) ?cmp]
+                              [(>= ?cmp 0)]
                               [?e :incidents.fact/municipality ?municipality]]}
-                    (d/db node))
+                    (d/db node)
+                    (cutoff-date))
                (sort-by last)
                reverse
                (map (fn [[municipality n]]
@@ -166,12 +197,16 @@
  {:head ["Municipality" "Intersection" "Incidents"]
   :rows (with-db [node]
           (->> (d/q '{:find [?municipality ?streets (count ?e)]
+                      :in [$ ?cutoff]
                       :where [[?e :incidents.fact/type :fact]
-                              [?e :incidents.fact/start-date]
+                              [?e :incidents.fact/start-date ?start]
+                              [(compare ?start ?cutoff) ?cmp]
+                              [(>= ?cmp 0)]
                               [?e :incidents.fact/municipality ?municipality]
                               [?e :incidents.fact/streets ?raw-streets]
                               [(clojure.core/sort ?raw-streets) ?streets]]}
-                    (d/db node))
+                    (d/db node)
+                    (cutoff-date))
                (sort-by last)
                reverse
                (map (fn [[municipality streets n]]
