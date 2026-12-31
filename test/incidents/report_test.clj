@@ -34,4 +34,7 @@
         (t/is (str/includes? html "Fire (0)"))
         (t/is (str/includes? html "Salisbury Township"))
         (t/is (str/includes? html "Chestnut St & McBridge St"))
-        (t/is (str/includes? html "Med 293 Chester, Amb 49-2"))))))
+        (t/is (str/includes? html "Med 293 Chester, Amb 49-2"))
+        (t/is (str/includes? html "https://github.com/jflinchbaugh/incidents"))
+        (t/is (str/includes? html "GitHub"))
+        (t/is (re-find #"Built \d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}" html))))))

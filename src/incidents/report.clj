@@ -109,7 +109,14 @@
                       (e/link-to
                        {:target "_blank"}
                        "https://www.lcwc911.us/live-incident-list"
-                       "Lancaster Live Incidents")]
+                       "Lancaster Live Incidents")
+                      " \u2022 "
+                      (e/link-to
+                       {:target "_blank"}
+                       "https://github.com/jflinchbaugh/incidents"
+                       "GitHub")
+                      [:div.build-timestamp
+                       (str "Built " (format-date-time (tc/now)))]]
                      (p/include-js "reloader.js")
                      (reload-js 60000 0)])))))
 
